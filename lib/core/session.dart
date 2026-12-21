@@ -22,6 +22,7 @@ class Session extends ChangeNotifier {
   static const _baseUrlKey = 'fms_base_url';
   static const _userKey = 'fms_user';
   static const _permissionsKey = 'fms_permissions';
+  static const _abilitiesKey = 'fms_abilities';
   static const _lastEmailKey = 'fms_last_email';
 
   static const driverPermission = 'driver_attendances';
@@ -34,6 +35,10 @@ class Session extends ChangeNotifier {
 
   AppUser? user;
   Map<String, bool> permissions = {};
+
+  /// View / Add / Edit / Delete per module, as ticked on the portal (role or
+  /// this user's own). Empty when the portal is older and does not send them.
+  Map<String, Map<String, bool>> abilities = {};
   String? lastEmail;
 
   /// "Today" on the portal's server, which is what the portal checks dates
@@ -47,6 +52,16 @@ class Session extends ChangeNotifier {
   bool get isSignedIn => client.token != null && user != null;
   bool get canDrivers => permissions[driverPermission] == true;
   bool get canVehicles => permissions[vehiclePermission] == true;
+
+  /// Can the user do [action] (view, add, edit, delete) in [module]?
+  bool canDo(String module, String action) {
+    final set = abilities[module];
+    if (set == null) return permissions[module] == true;
+    return set[action] == true;
+  }
+
+  bool get canAddDrivers => canDo(driverPermission, 'add');
+  bool get canAddVehicles => canDo(vehiclePermission, 'add');
 
   /// Station Masters can't edit or delete; past days and changes go to the admin.
   bool get isStationMaster => user?.isStationMaster == true;
@@ -88,6 +103,7 @@ class Session extends ChangeNotifier {
       try {
         user = AppUser.fromJson(asMap(jsonDecode(savedUser)));
         permissions = _readPermissions(jsonDecode(savedPermissions ?? '{}'));
+        abilities = _readAbilities(jsonDecode(prefs.getString(_abilitiesKey) ?? '{}'));
       } catch (_) {
         user = null;
       }
@@ -138,9 +154,11 @@ class Session extends ChangeNotifier {
   Future<void> _apply(Map<String, dynamic> data, SharedPreferences prefs) async {
     user = AppUser.fromJson(asMap(data['user']));
     permissions = _readPermissions(data['permissions']);
+    abilities = _readAbilities(data['abilities']);
     noteServerDate(asStrOrNull(asMap(data['server'])['date']));
     await prefs.setString(_userKey, jsonEncode(user!.toJson()));
     await prefs.setString(_permissionsKey, jsonEncode(permissions));
+    await prefs.setString(_abilitiesKey, jsonEncode(abilities));
     notifyListeners();
   }
 
@@ -153,6 +171,8 @@ class Session extends ChangeNotifier {
     } catch (_) {}
     await prefs.remove(_userKey);
     await prefs.remove(_permissionsKey);
+    await prefs.remove(_abilitiesKey);
+    abilities = {};
     notifyListeners();
   }
 
@@ -160,6 +180,10 @@ class Session extends ChangeNotifier {
     if (client.token == null) return;
     endedMessage = 'Your session has ended. Please sign in again.';
     SharedPreferences.getInstance().then(_clear);
+  }
+
+  static Map<String, Map<String, bool>> _readAbilities(Object? value) {
+    return asMap(value).map((module, set) => MapEntry(module, _readPermissions(set)));
   }
 
   static Map<String, bool> _readPermissions(Object? value) {

@@ -399,6 +399,7 @@ class DriverAttendanceDetail {
     required this.replacementDriverId,
     required this.serverDate,
     this.canEdit = true,
+    this.canDelete = true,
     this.canRequest = false,
     this.pendingRequest = false,
   });
@@ -413,8 +414,10 @@ class DriverAttendanceDetail {
   final int? replacementDriverId;
   final String serverDate;
 
-  /// Station Masters get Request instead of Edit and Delete.
+  /// Station Masters get Request instead of Edit and Delete; for others the
+  /// Edit and Delete ticks on the portal decide.
   final bool canEdit;
+  final bool canDelete;
   final bool canRequest;
 
   /// A change request for this record is waiting for approval.
@@ -434,6 +437,7 @@ class DriverAttendanceDetail {
       replacementDriverId: asIntOrNull(options['replacement_driver_id']),
       serverDate: asStr(json['server_date']),
       canEdit: json['can_edit'] == null || asBool(json['can_edit']),
+      canDelete: json['can_delete'] == null ? (json['can_edit'] == null || asBool(json['can_edit'])) : asBool(json['can_delete']),
       canRequest: asBool(json['can_request']),
       pendingRequest: asBool(json['pending_request']),
     );
@@ -449,6 +453,7 @@ class VehicleAttendanceDetail {
     required this.poolVehicles,
     required this.serverDate,
     this.canEdit = true,
+    this.canDelete = true,
     this.canRequest = false,
     this.pendingRequest = false,
   });
@@ -459,8 +464,10 @@ class VehicleAttendanceDetail {
   final List<IdName> poolVehicles;
   final String serverDate;
 
-  /// Station Masters get Request instead of Edit and Delete.
+  /// Station Masters get Request instead of Edit and Delete; for others the
+  /// Edit and Delete ticks on the portal decide.
   final bool canEdit;
+  final bool canDelete;
   final bool canRequest;
 
   /// A change request for this record is waiting for approval.
@@ -475,6 +482,7 @@ class VehicleAttendanceDetail {
       poolVehicles: IdName.listFrom(options['pool_vehicles'], nameKey: 'vehicle_no'),
       serverDate: asStr(json['server_date']),
       canEdit: json['can_edit'] == null || asBool(json['can_edit']),
+      canDelete: json['can_delete'] == null ? (json['can_edit'] == null || asBool(json['can_edit'])) : asBool(json['can_delete']),
       canRequest: asBool(json['can_request']),
       pendingRequest: asBool(json['pending_request']),
     );

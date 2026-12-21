@@ -125,14 +125,18 @@ class _DriverAttendanceDetailScreenState extends State<DriverAttendanceDetailScr
       body: _body(detail),
       bottomNavigationBar: detail == null
           ? null
-          : !detail.canEdit
+          : detail.canRequest
               // Station Masters can't edit or delete; they ask the admin instead.
-              ? (detail.canRequest ? RequestBar(pending: detail.pendingRequest, onRequest: _request) : null)
-              : SafeArea(
+              ? RequestBar(pending: detail.pendingRequest, onRequest: _request)
+              : !detail.canEdit && !detail.canDelete
+                  // Neither tick on the portal: view only.
+                  ? null
+                  : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: Row(
                   children: [
+                    if (detail.canDelete)
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: _deleting ? null : _delete,
@@ -141,7 +145,8 @@ class _DriverAttendanceDetailScreenState extends State<DriverAttendanceDetailScr
                         label: const Text('Delete'),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    if (detail.canDelete && detail.canEdit) const SizedBox(width: 12),
+                    if (detail.canEdit)
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: _deleting ? null : _edit,

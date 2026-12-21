@@ -37,6 +37,7 @@ Map<String, Object?> loginReply({
   bool drivers = true,
   bool vehicles = true,
   bool stationMaster = false,
+  Map<String, Map<String, bool>>? abilities,
 }) =>
     {
       'token': 'test-token',
@@ -49,6 +50,7 @@ Map<String, Object?> loginReply({
         'is_station_master': stationMaster,
       },
       'permissions': {'driver_attendances': drivers, 'vehicle_attendances': vehicles},
+      if (abilities != null) 'abilities': abilities,
       'server': {'date': '2026-12-17'},
     };
 

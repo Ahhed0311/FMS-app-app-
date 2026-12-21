@@ -194,11 +194,14 @@ class _VehicleAttendanceListTabState extends State<VehicleAttendanceListTab> wit
   Widget build(BuildContext context) {
     super.build(context);
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openMark,
-        icon: const Icon(Icons.add),
-        label: const Text('Add Attendance'),
-      ),
+      // Only with the Add tick on the portal.
+      floatingActionButton: widget.session.canAddVehicles
+          ? FloatingActionButton.extended(
+              onPressed: _openMark,
+              icon: const Icon(Icons.add),
+              label: const Text('Add Attendance'),
+            )
+          : null,
       body: RefreshIndicator(
         onRefresh: _load,
         child: CustomScrollView(

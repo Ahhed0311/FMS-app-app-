@@ -189,11 +189,14 @@ class _DriverAttendanceListTabState extends State<DriverAttendanceListTab> with 
   Widget build(BuildContext context) {
     super.build(context);
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openMark,
-        icon: const Icon(Icons.add),
-        label: const Text('Add Attendance'),
-      ),
+      // Only with the Add tick on the portal.
+      floatingActionButton: widget.session.canAddDrivers
+          ? FloatingActionButton.extended(
+              onPressed: _openMark,
+              icon: const Icon(Icons.add),
+              label: const Text('Add Attendance'),
+            )
+          : null,
       body: RefreshIndicator(
         onRefresh: _load,
         child: CustomScrollView(
