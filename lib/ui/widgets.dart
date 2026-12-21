@@ -484,3 +484,76 @@ class StatusChoice extends StatelessWidget {
     );
   }
 }
+
+/// A yellow note: what is sent now only takes effect when the admin approves.
+class ApprovalNotice extends StatelessWidget {
+  const ApprovalNotice({super.key, required this.message, this.icon = Icons.hourglass_top});
+
+  final String message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    const background = Color(0xFFFFF4D6);
+    const foreground = Color(0xFF6D4C00);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(8)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: foreground),
+          const SizedBox(width: 8),
+          Expanded(child: Text(message, style: const TextStyle(color: foreground))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown on a row that was already sent to the admin and is waiting.
+class WaitingForApproval extends StatelessWidget {
+  const WaitingForApproval({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      children: [
+        Icon(Icons.hourglass_top, size: 18, color: Color(0xFFB8860B)),
+        SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            'Waiting for approval',
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: Color(0xFF6D4C00), fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Pending / Approved / Rejected.
+class RequestStatusChip extends StatelessWidget {
+  const RequestStatusChip(this.status, {super.key});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color color, String label) = switch (status) {
+      'approved' => (const Color(0xFF2E7D32), 'Approved'),
+      'rejected' => (const Color(0xFFC62828), 'Rejected'),
+      _ => (const Color(0xFFB8860B), 'Waiting'),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withAlpha(30),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withAlpha(128)),
+      ),
+      child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
+    );
+  }
+}

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:fms_attendance/core/config.dart';
 import 'package:fms_attendance/core/format.dart';
 import 'package:fms_attendance/core/json.dart';
 import 'package:fms_attendance/core/session.dart';
@@ -16,7 +17,9 @@ void main() {
   test('server addresses are tidied up', () {
     expect(Session.normaliseServer('192.168.1.10:8001/'), 'http://192.168.1.10:8001');
     expect(Session.normaliseServer(' http://10.0.2.2:8001 '), 'http://10.0.2.2:8001');
-    expect(Session.normaliseServer(''), 'http://127.0.0.1:8001');
+    // A blank box means the default: the PC's Wi-Fi address.
+    expect(Session.normaliseServer(''), AppConfig.defaultBaseUrl);
+    expect(AppConfig.defaultBaseUrl, 'http://192.168.18.79:8002');
   });
 
   test('json values that arrive as strings or nulls do not break parsing', () {

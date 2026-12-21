@@ -4,6 +4,7 @@ import '../core/config.dart';
 import '../core/session.dart';
 import '../ui/widgets.dart';
 import 'driver/driver_attendance_module.dart';
+import 'my_requests_screen.dart';
 import 'vehicle/vehicle_attendance_module.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -52,7 +53,9 @@ class HomeScreen extends StatelessWidget {
             _ModuleCard(
               icon: Icons.badge_outlined,
               title: 'Driver Attendance',
-              subtitle: 'Mark, view, edit and review monthly driver attendance',
+              subtitle: session.isStationMaster
+                  ? 'Mark today, send earlier days and changes for approval'
+                  : 'Mark, view, edit and review monthly driver attendance',
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => DriverAttendanceModule(session: session)),
               ),
@@ -61,9 +64,20 @@ class HomeScreen extends StatelessWidget {
             _ModuleCard(
               icon: Icons.local_shipping_outlined,
               title: 'Vehicle Attendance',
-              subtitle: 'Mark, view, edit and review monthly vehicle attendance',
+              subtitle: session.isStationMaster
+                  ? 'Mark today, send earlier days and changes for approval'
+                  : 'Mark, view, edit and review monthly vehicle attendance',
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => VehicleAttendanceModule(session: session)),
+              ),
+            ),
+          if (session.isStationMaster && (session.canDrivers || session.canVehicles))
+            _ModuleCard(
+              icon: Icons.outbox_outlined,
+              title: 'My Requests',
+              subtitle: 'Attendance and changes sent to the admin, and what was decided',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => MyRequestsScreen(session: session)),
               ),
             ),
           if (!session.canDrivers && !session.canVehicles)

@@ -46,8 +46,14 @@ class FmsApi {
       DriverSheet.fromJson(await client.get('driver-attendances/form-data', query: {'date': date}));
 
   /// Returns the portal's success message.
-  Future<String> saveDriverAttendance({required String date, required List<Map<String, Object?>> rows}) async {
-    final json = await client.post('driver-attendances', body: {'date': date, 'rows': rows});
+  /// For a Station Master's past date the portal answers "Sent to admin for
+  /// approval." instead, and nothing is saved until the admin approves.
+  Future<String> saveDriverAttendance({required String date, required List<Map<String, Object?>> rows, String? reason}) async {
+    final json = await client.post('driver-attendances', body: {
+      'date': date,
+      'rows': rows,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
     return asStr(json['message'], 'Driver Attendance marked successfully');
   }
 
@@ -108,8 +114,14 @@ class FmsApi {
   Future<VehicleSheet> vehicleSheet({String? date}) async =>
       VehicleSheet.fromJson(await client.get('vehicle-attendances/form-data', query: {'date': date}));
 
-  Future<String> saveVehicleAttendance({required String date, required List<Map<String, Object?>> rows}) async {
-    final json = await client.post('vehicle-attendances', body: {'date': date, 'rows': rows});
+  /// For a Station Master's past date the portal answers "Sent to admin for
+  /// approval." instead, and nothing is saved until the admin approves.
+  Future<String> saveVehicleAttendance({required String date, required List<Map<String, Object?>> rows, String? reason}) async {
+    final json = await client.post('vehicle-attendances', body: {
+      'date': date,
+      'rows': rows,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
     return asStr(json['message'], 'Vehicle Attendances created successfully.');
   }
 
@@ -141,4 +153,31 @@ class FmsApi {
 
   Future<MonthlyDetail> vehicleMonthlyDetail(int vehicleId, String month) async =>
       MonthlyDetail.vehicleFromJson(await client.get('vehicle-attendances/monthly/$vehicleId', query: {'month': month}));
+
+  // ---- Attendance Requests (Station Masters) ---------------------------
+
+  /// Asks the admin to change a saved record. Nothing changes until approved.
+  Future<String> requestDriverChange(int id, {required int statusId, int? replacementDriverId, required String reason}) async {
+    final json = await client.post('driver-attendances/$id/change-request', body: {
+      'status_id': statusId,
+      'replacement_driver_id': replacementDriverId,
+      'reason': reason,
+    });
+    return asStr(json['message'], 'Sent to admin for approval.');
+  }
+
+  Future<String> requestVehicleChange(int id, {required int statusId, int? poolId, required String reason}) async {
+    final json = await client.post('vehicle-attendances/$id/change-request', body: {
+      'status_id': statusId,
+      'pool_id': poolId,
+      'reason': reason,
+    });
+    return asStr(json['message'], 'Sent to admin for approval.');
+  }
+
+  /// The signed-in user's own requests, waiting ones first.
+  Future<List<AttendanceRequestItem>> myRequests({String? status}) async {
+    final json = await client.get('attendance-requests', query: {'status': status, 'per_page': 100});
+    return asMapList(json['data']).map(AttendanceRequestItem.fromJson).toList();
+  }
 }

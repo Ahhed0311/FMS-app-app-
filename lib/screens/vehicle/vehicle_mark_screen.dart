@@ -36,6 +36,9 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
   bool _onlyProblems = false;
 
   final TextEditingController _search = TextEditingController();
+
+  /// Optional reason, sent with a Station Master's past-date request.
+  final TextEditingController _reason = TextEditingController();
   int? _stationFilter;
 
   @override
@@ -47,6 +50,7 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
   @override
   void dispose() {
     _search.dispose();
+    _reason.dispose();
     super.dispose();
   }
 
@@ -62,9 +66,9 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
       setState(() {
         _sheet = sheet;
         _date = parseApiDate(sheet.date) ?? widget.session.today;
-        _status.removeWhere((id, _) => sheet.vehicleById(id)?.marked != null || sheet.vehicleById(id) == null);
+        _status.removeWhere((id, _) => sheet.vehicleById(id)?.locked ?? true);
         _pool.removeWhere((id, _) => !_status.containsKey(id));
-        _checked.removeWhere((id) => sheet.vehicleById(id)?.marked != null);
+        _checked.removeWhere((id) => sheet.vehicleById(id)?.locked ?? true);
         _rowErrors.clear();
         _dateError = null;
         _onlyProblems = false;
@@ -125,7 +129,7 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
   }
 
   void _applyBulk(VehicleSheet sheet, IdName status, List<SheetVehicle> visible) {
-    final targets = visible.where((vehicle) => vehicle.marked == null && _checked.contains(vehicle.id)).toList();
+    final targets = visible.where((vehicle) => !vehicle.locked && _checked.contains(vehicle.id)).toList();
     if (targets.isEmpty) {
       showMessage(context, 'Please select at least one vehicle', error: true);
       return;
@@ -142,7 +146,7 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
 
   void _toggleAll(bool? value, List<SheetVehicle> visible) {
     setState(() {
-      for (final vehicle in visible.where((vehicle) => vehicle.marked == null)) {
+      for (final vehicle in visible.where((vehicle) => !vehicle.locked)) {
         if (value == true) {
           _checked.add(vehicle.id);
         } else {
@@ -161,7 +165,7 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
     final rowVehicleIds = <int>[];
     for (final vehicle in sheet.vehicles) {
       final statusId = _status[vehicle.id];
-      if (statusId == null || vehicle.marked != null) continue;
+      if (statusId == null || vehicle.locked) continue;
       rows.add({
         'vehicle_id': vehicle.id,
         'status_id': statusId,
@@ -175,11 +179,15 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
       return;
     }
 
+    final forApproval = sheet.requiresApproval;
     final ok = await confirmDialog(
       context,
-      title: 'Save attendance?',
-      message: 'Save attendance for ${rows.length} vehicle(s) on ${displayDate(date)}?',
-      confirmLabel: 'Save',
+      title: forApproval ? 'Send for approval?' : 'Save attendance?',
+      message: forApproval
+          ? 'Send attendance for ${rows.length} vehicle(s) on ${displayDate(date)} to the admin? '
+              'Nothing is saved until the admin approves it.'
+          : 'Save attendance for ${rows.length} vehicle(s) on ${displayDate(date)}?',
+      confirmLabel: forApproval ? 'Send' : 'Save',
     );
     if (!ok || !mounted) return;
 
@@ -190,7 +198,11 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
     });
 
     try {
-      final message = await widget.session.api.saveVehicleAttendance(date: apiDate(date), rows: rows);
+      final message = await widget.session.api.saveVehicleAttendance(
+        date: apiDate(date),
+        rows: rows,
+        reason: forApproval ? _reason.text : null,
+      );
       if (!mounted) return;
       _status.clear();
       showMessage(context, message);
@@ -268,7 +280,7 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
                           icon: _saving
                               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                               : const Icon(Icons.save_outlined),
-                          label: const Text('Save'),
+                          label: Text(sheet.requiresApproval ? 'Send for approval' : 'Save'),
                         ),
                       ],
                     ),
@@ -286,7 +298,7 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
     }
 
     final visible = _visibleVehicles(sheet);
-    final markable = visible.where((vehicle) => vehicle.marked == null).toList();
+    final markable = visible.where((vehicle) => !vehicle.locked).toList();
     final allChecked = markable.isNotEmpty && markable.every((vehicle) => _checked.contains(vehicle.id));
     final alreadyMarked = sheet.vehicles.where((vehicle) => vehicle.marked != null).length;
 
@@ -364,6 +376,24 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
                 style: theme.textTheme.bodySmall,
               ),
             ),
+          if (sheet.requiresApproval) ...[
+            const SizedBox(height: 8),
+            ApprovalNotice(
+              message: 'This is an earlier date. Your attendance will be sent to the admin for approval, '
+                  'and is saved only when the admin approves it.',
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _reason,
+              maxLength: 1000,
+              decoration: const InputDecoration(
+                labelText: 'Reason (optional)',
+                border: OutlineInputBorder(),
+                isDense: true,
+                counterText: '',
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           SelectField(
             label: 'Station',
@@ -443,6 +473,7 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
   Widget _vehicleCard(VehicleSheet sheet, SheetVehicle vehicle, Map<int, int> usedPools) {
     final theme = Theme.of(context);
     final marked = vehicle.marked;
+    final locked = vehicle.locked;
     final selected = _status[vehicle.id];
     final error = _rowErrors[vehicle.id];
     final takesPool = _takesPool(sheet, selected);
@@ -475,7 +506,7 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
               children: [
                 Checkbox(
                   value: _checked.contains(vehicle.id),
-                  onChanged: marked != null || _saving
+                  onChanged: locked || _saving
                       ? null
                       : (value) => setState(() {
                             if (value == true) {
@@ -513,7 +544,9 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
                         if (marked.poolVehicleNo != null) Text('Replace By ${marked.poolVehicleNo}'),
                       ],
                     )
-                  : StatusChoice(
+                  : vehicle.pendingRequest
+                      ? const WaitingForApproval()
+                      : StatusChoice(
                       statuses: sheet.statuses,
                       selectedId: selected,
                       onChanged: _saving ? null : (statusId) => _setStatus(sheet, vehicle.id, statusId),

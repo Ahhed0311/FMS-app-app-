@@ -5,6 +5,7 @@ import '../../core/format.dart';
 import '../../core/session.dart';
 import '../../models/models.dart';
 import '../../ui/widgets.dart';
+import '../shared/change_request_screen.dart';
 
 /// The portal's vehicle attendance "View Details" page, with Edit and Delete.
 /// Pops with true when the record was changed or deleted.
@@ -57,6 +58,36 @@ class _VehicleAttendanceDetailScreenState extends State<VehicleAttendanceDetailS
     if (changed == true && mounted) Navigator.of(context).pop(true);
   }
 
+  Future<void> _request() async {
+    final detail = _detail;
+    if (detail == null) return;
+    final row = detail.row;
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ChangeRequestScreen(
+          title: row.vehicleNo,
+          facts: [
+            MapEntry('Date', displayApiDate(row.date)),
+            MapEntry('Station', row.station),
+            MapEntry('Shift', row.shift),
+            if (row.poolVehicleNo != null) MapEntry('Pool Vehicle', row.poolVehicleNo!),
+          ],
+          currentStatusId: row.statusId,
+          currentStatusName: row.statusName,
+          statuses: detail.statuses,
+          extraStatusIds: detail.poolStatusIds,
+          extraLabel: 'Pool Vehicle',
+          extraHint: 'None',
+          extraOptions: detail.poolVehicles,
+          initialExtraId: row.poolId,
+          send: (statusId, extraId, reason) =>
+              widget.session.api.requestVehicleChange(row.id, statusId: statusId, poolId: extraId, reason: reason),
+        ),
+      ),
+    );
+    if (sent == true && mounted) await _load();
+  }
+
   Future<void> _delete() async {
     final ok = await confirmDialog(
       context,
@@ -89,7 +120,10 @@ class _VehicleAttendanceDetailScreenState extends State<VehicleAttendanceDetailS
       body: _body(detail),
       bottomNavigationBar: detail == null
           ? null
-          : SafeArea(
+          : !detail.canEdit
+              // Station Masters can't edit or delete; they ask the admin instead.
+              ? (detail.canRequest ? RequestBar(pending: detail.pendingRequest, onRequest: _request) : null)
+              : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: Row(

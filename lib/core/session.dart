@@ -47,6 +47,9 @@ class Session extends ChangeNotifier {
   bool get isSignedIn => client.token != null && user != null;
   bool get canDrivers => permissions[driverPermission] == true;
   bool get canVehicles => permissions[vehiclePermission] == true;
+
+  /// Station Masters can't edit or delete; past days and changes go to the admin.
+  bool get isStationMaster => user?.isStationMaster == true;
   DateTime get today => _serverToday ?? dateOnly(DateTime.now());
 
   void noteServerDate(String? value) {
@@ -59,7 +62,11 @@ class Session extends ChangeNotifier {
   /// Loads a saved sign-in, if any, when the app starts.
   Future<void> restore() async {
     final prefs = await SharedPreferences.getInstance();
-    client.baseUrl = prefs.getString(_baseUrlKey) ?? AppConfig.defaultBaseUrl;
+    final savedBaseUrl = prefs.getString(_baseUrlKey);
+    // The old USB address only works with a cable; use the Wi-Fi one instead.
+    client.baseUrl = (savedBaseUrl == null || savedBaseUrl == AppConfig.oldUsbBaseUrl)
+        ? AppConfig.defaultBaseUrl
+        : savedBaseUrl;
     lastEmail = prefs.getString(_lastEmailKey);
 
     String? token;

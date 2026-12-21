@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
@@ -86,7 +85,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final text = Session.normaliseServer(value ?? '');
     final uri = Uri.tryParse(text);
     if (uri == null || uri.host.isEmpty || !(uri.scheme == 'http' || uri.scheme == 'https')) {
-      return 'Enter the portal address, e.g. http://192.168.1.10:8001';
+      return 'Enter the portal address, e.g. http://192.168.18.79:8002';
     }
     return null;
   }
@@ -175,7 +174,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           autocorrect: false,
                           decoration: const InputDecoration(
                             labelText: 'Portal address (your PC)',
-                            helperText: 'USB phone or Chrome: http://127.0.0.1:8001 · Wi-Fi phone: http://<PC IP>:8001',
+                            helperText: 'Same Wi-Fi as the PC: http://<PC address>:8002 (shown in the Wi-Fi window on the PC)',
                             helperMaxLines: 2,
                             prefixIcon: Icon(Icons.dns_outlined),
                             border: OutlineInputBorder(),
@@ -203,7 +202,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
                             : const Text('Sign in'),
                       ),
-                      if (kDebugMode) ...[
+                      if (AppConfig.showTestLoginButtons) ...[
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
                           onPressed: _busy ? null : _fillTestLogin,

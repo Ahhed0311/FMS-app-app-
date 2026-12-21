@@ -15,21 +15,27 @@ class IdName {
 }
 
 class AppUser {
-  const AppUser({required this.id, required this.name, required this.email, this.role});
+  const AppUser({required this.id, required this.name, required this.email, this.role, this.isStationMaster = false});
 
   final int id;
   final String name;
   final String email;
   final String? role;
 
+  /// Station Masters can't edit or delete attendance, and their past-day
+  /// attendance and changes go to the admin as requests.
+  final bool isStationMaster;
+
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
         id: asInt(json['id']),
         name: asStr(json['name'], asStr(json['email'])),
         email: asStr(json['email']),
         role: asStrOrNull(json['role']),
+        isStationMaster: asBool(json['is_station_master']),
       );
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'email': email, 'role': role};
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'name': name, 'email': email, 'role': role, 'is_station_master': isStationMaster};
 }
 
 class PageMeta {
@@ -216,6 +222,7 @@ class SheetDriver {
     required this.vehicleNo,
     required this.poolDrivers,
     required this.marked,
+    this.pendingRequest = false,
   });
 
   final int id;
@@ -233,6 +240,12 @@ class SheetDriver {
   final List<IdName> poolDrivers;
   final MarkedInfo? marked;
 
+  /// Already sent to the admin for this date and waiting for approval.
+  final bool pendingRequest;
+
+  /// Can't be marked on this sheet: already marked, or waiting for approval.
+  bool get locked => marked != null || pendingRequest;
+
   factory SheetDriver.fromJson(Map<String, dynamic> json) => SheetDriver(
         id: asInt(json['id']),
         fullName: asStr(json['full_name']),
@@ -248,6 +261,7 @@ class SheetDriver {
         vehicleNo: asStrOrNull(json['vehicle_no']),
         poolDrivers: IdName.listFrom(json['pool_drivers'], nameKey: 'full_name'),
         marked: MarkedInfo.fromJson(json['marked']),
+        pendingRequest: asBool(json['pending_request']),
       );
 }
 
@@ -260,6 +274,7 @@ class DriverSheet {
     required this.driverStatuses,
     required this.stations,
     required this.drivers,
+    this.requiresApproval = false,
   }) : _byId = {for (final driver in drivers) driver.id: driver};
 
   final String date;
@@ -269,6 +284,9 @@ class DriverSheet {
   final List<IdName> driverStatuses;
   final List<IdName> stations;
   final List<SheetDriver> drivers;
+
+  /// A Station Master's past date: saving sends it to the admin instead.
+  final bool requiresApproval;
   final Map<int, SheetDriver> _byId;
 
   SheetDriver? driverById(int id) => _byId[id];
@@ -281,6 +299,7 @@ class DriverSheet {
         driverStatuses: IdName.listFrom(json['driver_statuses']),
         stations: IdName.listFrom(json['stations'], nameKey: 'area'),
         drivers: asMapList(json['drivers']).map(SheetDriver.fromJson).toList(),
+        requiresApproval: asBool(json['requires_approval']),
       );
 }
 
@@ -296,6 +315,7 @@ class SheetVehicle {
     required this.stationId,
     required this.station,
     required this.marked,
+    this.pendingRequest = false,
   });
 
   final int id;
@@ -308,6 +328,12 @@ class SheetVehicle {
   final String station;
   final MarkedInfo? marked;
 
+  /// Already sent to the admin for this date and waiting for approval.
+  final bool pendingRequest;
+
+  /// Can't be marked on this sheet: already marked, or waiting for approval.
+  bool get locked => marked != null || pendingRequest;
+
   factory SheetVehicle.fromJson(Map<String, dynamic> json) => SheetVehicle(
         id: asInt(json['id']),
         vehicleNo: asStr(json['vehicle_no']),
@@ -318,6 +344,7 @@ class SheetVehicle {
         stationId: asIntOrNull(json['station_id']),
         station: asStr(json['station'], 'N/A'),
         marked: MarkedInfo.fromJson(json['marked']),
+        pendingRequest: asBool(json['pending_request']),
       );
 }
 
@@ -330,6 +357,7 @@ class VehicleSheet {
     required this.stations,
     required this.poolVehicles,
     required this.vehicles,
+    this.requiresApproval = false,
   }) : _byId = {for (final vehicle in vehicles) vehicle.id: vehicle};
 
   final String date;
@@ -339,6 +367,9 @@ class VehicleSheet {
   final List<IdName> stations;
   final List<IdName> poolVehicles;
   final List<SheetVehicle> vehicles;
+
+  /// A Station Master's past date: saving sends it to the admin instead.
+  final bool requiresApproval;
   final Map<int, SheetVehicle> _byId;
 
   SheetVehicle? vehicleById(int id) => _byId[id];
@@ -351,6 +382,7 @@ class VehicleSheet {
         stations: IdName.listFrom(json['stations'], nameKey: 'area'),
         poolVehicles: IdName.listFrom(json['pool_vehicles'], nameKey: 'vehicle_no'),
         vehicles: asMapList(json['vehicles']).map(SheetVehicle.fromJson).toList(),
+        requiresApproval: asBool(json['requires_approval']),
       );
 }
 
@@ -366,6 +398,9 @@ class DriverAttendanceDetail {
     required this.poolDrivers,
     required this.replacementDriverId,
     required this.serverDate,
+    this.canEdit = true,
+    this.canRequest = false,
+    this.pendingRequest = false,
   });
 
   final DriverAttendanceRow row;
@@ -377,6 +412,13 @@ class DriverAttendanceDetail {
   final List<IdName> poolDrivers;
   final int? replacementDriverId;
   final String serverDate;
+
+  /// Station Masters get Request instead of Edit and Delete.
+  final bool canEdit;
+  final bool canRequest;
+
+  /// A change request for this record is waiting for approval.
+  final bool pendingRequest;
 
   factory DriverAttendanceDetail.fromJson(Map<String, dynamic> json) {
     final month = asMap(json['month']);
@@ -391,6 +433,9 @@ class DriverAttendanceDetail {
       poolDrivers: IdName.listFrom(options['pool_drivers'], nameKey: 'full_name'),
       replacementDriverId: asIntOrNull(options['replacement_driver_id']),
       serverDate: asStr(json['server_date']),
+      canEdit: json['can_edit'] == null || asBool(json['can_edit']),
+      canRequest: asBool(json['can_request']),
+      pendingRequest: asBool(json['pending_request']),
     );
   }
 }
@@ -403,6 +448,9 @@ class VehicleAttendanceDetail {
     required this.poolStatusIds,
     required this.poolVehicles,
     required this.serverDate,
+    this.canEdit = true,
+    this.canRequest = false,
+    this.pendingRequest = false,
   });
 
   final VehicleAttendanceRow row;
@@ -410,6 +458,13 @@ class VehicleAttendanceDetail {
   final List<int> poolStatusIds;
   final List<IdName> poolVehicles;
   final String serverDate;
+
+  /// Station Masters get Request instead of Edit and Delete.
+  final bool canEdit;
+  final bool canRequest;
+
+  /// A change request for this record is waiting for approval.
+  final bool pendingRequest;
 
   factory VehicleAttendanceDetail.fromJson(Map<String, dynamic> json) {
     final options = asMap(json['edit_options']);
@@ -419,6 +474,9 @@ class VehicleAttendanceDetail {
       poolStatusIds: asIntList(options['pool_status_ids']),
       poolVehicles: IdName.listFrom(options['pool_vehicles'], nameKey: 'vehicle_no'),
       serverDate: asStr(json['server_date']),
+      canEdit: json['can_edit'] == null || asBool(json['can_edit']),
+      canRequest: asBool(json['can_request']),
+      pendingRequest: asBool(json['pending_request']),
     );
   }
 }
@@ -590,6 +648,96 @@ class MonthlyDetail {
           ],
         );
       }).toList(),
+    );
+  }
+}
+
+/// One line of a request: a driver or vehicle, with the status asked for.
+class RequestLine {
+  const RequestLine({required this.name, required this.station, required this.statusName, this.extra});
+
+  final String name;
+  final String station;
+  final String statusName;
+
+  /// The replacement driver or pool vehicle, if any.
+  final String? extra;
+
+  factory RequestLine.fromJson(Map<String, dynamic> json) => RequestLine(
+        name: asStr(json['name'], 'N/A'),
+        station: asStr(json['station'], 'N/A'),
+        statusName: asStr(json['status_name'], 'N/A'),
+        extra: asStrOrNull(json['replacement_name']) ?? asStrOrNull(json['pool_vehicle_no']),
+      );
+}
+
+/// A Station Master's attendance request ("My Requests").
+class AttendanceRequestItem {
+  const AttendanceRequestItem({
+    required this.id,
+    required this.type,
+    required this.kind,
+    required this.attendanceDate,
+    required this.stations,
+    required this.status,
+    required this.requestedAt,
+    required this.lines,
+    this.before,
+    this.reason,
+    this.reviewedBy,
+    this.reviewedAt,
+    this.reviewNote,
+  });
+
+  final int id;
+
+  /// driver | vehicle
+  final String type;
+
+  /// new | change
+  final String kind;
+  final String attendanceDate;
+  final String stations;
+
+  /// pending | approved | rejected
+  final String status;
+  final String requestedAt;
+
+  /// For "new": every row. For "change": the new value.
+  final List<RequestLine> lines;
+
+  /// For "change": the saved value.
+  final RequestLine? before;
+  final String? reason;
+  final String? reviewedBy;
+  final String? reviewedAt;
+  final String? reviewNote;
+
+  bool get isChange => kind == 'change';
+  bool get isPending => status == 'pending';
+  String get typeLabel => type == 'vehicle' ? 'Vehicle' : 'Driver';
+  String get kindLabel => isChange ? 'Change' : 'New attendance';
+  String get statusLabel => status.isEmpty ? '' : status[0].toUpperCase() + status.substring(1);
+
+  factory AttendanceRequestItem.fromJson(Map<String, dynamic> json) {
+    final payload = asMap(json['payload']);
+    final isChange = asStr(json['kind']) == 'change';
+    return AttendanceRequestItem(
+      id: asInt(json['id']),
+      type: asStr(json['type'], 'driver'),
+      kind: asStr(json['kind'], 'new'),
+      attendanceDate: asStr(json['attendance_date']),
+      stations: asStr(json['stations'], 'N/A'),
+      status: asStr(json['status'], 'pending'),
+      requestedAt: asStr(json['requested_at']),
+      lines: isChange
+          ? [RequestLine.fromJson(asMap(payload['after']))]
+          : asMapList(payload['rows']).map(RequestLine.fromJson).toList(),
+      before: isChange ? RequestLine.fromJson(asMap(payload['before'])) : null,
+      reason: asStrOrNull(json['reason']),
+      reviewedBy: asStrOrNull(json['reviewed_by']),
+      reviewedAt: asStrOrNull(json['reviewed_at']),
+      reviewNote: asStrOrNull(json['review_note']),
     );
   }
 }

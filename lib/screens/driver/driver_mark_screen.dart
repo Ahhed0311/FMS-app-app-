@@ -37,6 +37,9 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
   bool _onlyProblems = false;
 
   final TextEditingController _search = TextEditingController();
+
+  /// Optional reason, sent with a Station Master's past-date request.
+  final TextEditingController _reason = TextEditingController();
   Set<int> _driverStatusFilter = {};
   Set<int> _stationFilter = {};
 
@@ -49,6 +52,7 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
   @override
   void dispose() {
     _search.dispose();
+    _reason.dispose();
     super.dispose();
   }
 
@@ -65,9 +69,10 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
         _sheet = sheet;
         _date = parseApiDate(sheet.date) ?? widget.session.today;
         // Drivers already marked on this date cannot be marked again.
-        _status.removeWhere((id, _) => sheet.driverById(id)?.marked != null || sheet.driverById(id) == null);
+        // Nor can drivers already sent to the admin for this date.
+        _status.removeWhere((id, _) => sheet.driverById(id)?.locked ?? true);
         _replacement.removeWhere((id, _) => !_status.containsKey(id));
-        _checked.removeWhere((id) => sheet.driverById(id)?.marked != null);
+        _checked.removeWhere((id) => sheet.driverById(id)?.locked ?? true);
         _rowErrors.clear();
         _dateError = null;
         _onlyProblems = false;
@@ -123,7 +128,7 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
   }
 
   void _applyBulk(IdName status, List<SheetDriver> visible) {
-    final targets = visible.where((driver) => driver.marked == null && _checked.contains(driver.id)).toList();
+    final targets = visible.where((driver) => !driver.locked && _checked.contains(driver.id)).toList();
     if (targets.isEmpty) {
       showMessage(context, 'Please select at least one driver', error: true);
       return;
@@ -140,7 +145,7 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
 
   void _toggleAll(bool? value, List<SheetDriver> visible) {
     setState(() {
-      for (final driver in visible.where((driver) => driver.marked == null)) {
+      for (final driver in visible.where((driver) => !driver.locked)) {
         if (value == true) {
           _checked.add(driver.id);
         } else {
@@ -159,7 +164,7 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
     final rowDriverIds = <int>[];
     for (final driver in sheet.drivers) {
       final statusId = _status[driver.id];
-      if (statusId == null || driver.marked != null) continue;
+      if (statusId == null || driver.locked) continue;
       final row = <String, Object?>{'driver_id': driver.id, 'status_id': statusId};
       if (sheet.replaceStatusId != null && statusId == sheet.replaceStatusId) {
         row['replacement_driver_id'] = _replacement[driver.id];
@@ -173,11 +178,15 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
       return;
     }
 
+    final forApproval = sheet.requiresApproval;
     final ok = await confirmDialog(
       context,
-      title: 'Save attendance?',
-      message: 'Save attendance for ${rows.length} driver(s) on ${displayDate(date)}?',
-      confirmLabel: 'Save',
+      title: forApproval ? 'Send for approval?' : 'Save attendance?',
+      message: forApproval
+          ? 'Send attendance for ${rows.length} driver(s) on ${displayDate(date)} to the admin? '
+              'Nothing is saved until the admin approves it.'
+          : 'Save attendance for ${rows.length} driver(s) on ${displayDate(date)}?',
+      confirmLabel: forApproval ? 'Send' : 'Save',
     );
     if (!ok || !mounted) return;
 
@@ -188,7 +197,11 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
     });
 
     try {
-      final message = await widget.session.api.saveDriverAttendance(date: apiDate(date), rows: rows);
+      final message = await widget.session.api.saveDriverAttendance(
+        date: apiDate(date),
+        rows: rows,
+        reason: forApproval ? _reason.text : null,
+      );
       if (!mounted) return;
       _status.clear();
       showMessage(context, message);
@@ -266,7 +279,7 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
                           icon: _saving
                               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                               : const Icon(Icons.save_outlined),
-                          label: const Text('Save'),
+                          label: Text(sheet.requiresApproval ? 'Send for approval' : 'Save'),
                         ),
                       ],
                     ),
@@ -284,7 +297,7 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
     }
 
     final visible = _visibleDrivers(sheet);
-    final markable = visible.where((driver) => driver.marked == null).toList();
+    final markable = visible.where((driver) => !driver.locked).toList();
     final allChecked = markable.isNotEmpty && markable.every((driver) => _checked.contains(driver.id));
     final alreadyMarked = sheet.drivers.where((driver) => driver.marked != null).length;
 
@@ -324,6 +337,24 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
                 style: theme.textTheme.bodySmall,
               ),
             ),
+          if (sheet.requiresApproval) ...[
+            const SizedBox(height: 8),
+            ApprovalNotice(
+              message: 'This is an earlier date. Your attendance will be sent to the admin for approval, '
+                  'and is saved only when the admin approves it.',
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _reason,
+              maxLength: 1000,
+              decoration: const InputDecoration(
+                labelText: 'Reason (optional)',
+                border: OutlineInputBorder(),
+                isDense: true,
+                counterText: '',
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             children: [
@@ -467,6 +498,7 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
   Widget _driverCard(DriverSheet sheet, SheetDriver driver) {
     final theme = Theme.of(context);
     final marked = driver.marked;
+    final locked = driver.locked;
     final selected = _status[driver.id];
     final error = _rowErrors[driver.id];
     final isReplace = sheet.replaceStatusId != null && selected == sheet.replaceStatusId;
@@ -495,7 +527,7 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
               children: [
                 Checkbox(
                   value: _checked.contains(driver.id),
-                  onChanged: marked != null || _saving
+                  onChanged: locked || _saving
                       ? null
                       : (value) => setState(() {
                             if (value == true) {
@@ -536,7 +568,9 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
                         StatusChip(marked.statusName, dense: true),
                       ],
                     )
-                  : StatusChoice(
+                  : driver.pendingRequest
+                      ? const WaitingForApproval()
+                      : StatusChoice(
                       statuses: sheet.statuses,
                       selectedId: selected,
                       onChanged: _saving

@@ -5,6 +5,7 @@ import '../../core/format.dart';
 import '../../core/session.dart';
 import '../../models/models.dart';
 import '../../ui/widgets.dart';
+import '../shared/change_request_screen.dart';
 
 /// The portal's driver attendance "View Details" page, with Edit and Delete.
 /// Pops with true when the record was changed or deleted.
@@ -58,6 +59,40 @@ class _DriverAttendanceDetailScreenState extends State<DriverAttendanceDetailScr
     if (changed == true && mounted) Navigator.of(context).pop(true);
   }
 
+  Future<void> _request() async {
+    final detail = _detail;
+    if (detail == null) return;
+    final row = detail.row;
+    final replaceId = detail.replaceStatusId;
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ChangeRequestScreen(
+          title: row.isReplacement ? row.originalDriver : row.driverName,
+          facts: [
+            MapEntry('Date', displayApiDate(row.date)),
+            MapEntry('Station', row.station),
+            MapEntry('Vehicle', row.vehicleNo),
+            if (row.isReplacement) MapEntry('Replacement', row.replacement),
+          ],
+          currentStatusId: row.statusId,
+          currentStatusName: row.statusName,
+          statuses: [
+            ...detail.statuses,
+            if (replaceId != null && !detail.statuses.any((status) => status.id == replaceId)) IdName(replaceId, 'Replace'),
+          ],
+          extraStatusIds: [if (replaceId != null) replaceId],
+          extraLabel: 'Replacement Pool Driver',
+          extraHint: 'Select Pool Driver',
+          extraOptions: detail.poolDrivers,
+          initialExtraId: detail.replacementDriverId,
+          send: (statusId, extraId, reason) => widget.session.api
+              .requestDriverChange(row.id, statusId: statusId, replacementDriverId: extraId, reason: reason),
+        ),
+      ),
+    );
+    if (sent == true && mounted) await _load();
+  }
+
   Future<void> _delete() async {
     final ok = await confirmDialog(
       context,
@@ -90,7 +125,10 @@ class _DriverAttendanceDetailScreenState extends State<DriverAttendanceDetailScr
       body: _body(detail),
       bottomNavigationBar: detail == null
           ? null
-          : SafeArea(
+          : !detail.canEdit
+              // Station Masters can't edit or delete; they ask the admin instead.
+              ? (detail.canRequest ? RequestBar(pending: detail.pendingRequest, onRequest: _request) : null)
+              : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: Row(
