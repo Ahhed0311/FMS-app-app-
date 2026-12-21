@@ -4,6 +4,8 @@ import 'core/config.dart';
 import 'core/session.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'ui/theme.dart';
+import 'ui/widgets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,10 +61,7 @@ class _FmsAppState extends State<FmsApp> {
       debugShowCheckedModeBanner: false,
       navigatorKey: _navigatorKey,
       scaffoldMessengerKey: _messengerKey,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFC62828)),
-      ),
+      theme: buildAppTheme(),
       home: FutureBuilder<void>(
         future: _restoring,
         builder: (context, snapshot) {
@@ -89,17 +88,20 @@ class _Splash extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
+      backgroundColor: Brand.red,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.local_shipping_outlined, size: 64, color: scheme.primary),
-            const SizedBox(height: 16),
-            Text(AppConfig.appName, style: Theme.of(context).textTheme.titleLarge),
+            const BrandLogo(width: 190),
+            const SizedBox(height: 20),
+            Text(
+              AppConfig.appName,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 24),
-            const CircularProgressIndicator(),
+            const CircularProgressIndicator(color: Colors.white),
           ],
         ),
       ),

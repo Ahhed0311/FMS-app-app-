@@ -172,7 +172,7 @@ class _ChangeRequestScreenState extends State<ChangeRequestScreen> {
             decoration: InputDecoration(
               labelText: 'Reason',
               hintText: 'Why should this be changed?',
-              border: const OutlineInputBorder(),
+              border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
               errorText: _errors['reason'],
             ),
           ),

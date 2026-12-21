@@ -349,7 +349,7 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
               maxLength: 1000,
               decoration: const InputDecoration(
                 labelText: 'Reason (optional)',
-                border: OutlineInputBorder(),
+                border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
                 isDense: true,
                 counterText: '',
               ),
@@ -371,7 +371,7 @@ class _DriverMarkScreenState extends State<DriverMarkScreen> {
                             icon: const Icon(Icons.clear),
                             onPressed: () => _filtersChanged(_search.clear),
                           ),
-                    border: const OutlineInputBorder(),
+                    border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
                     isDense: true,
                   ),
                 ),

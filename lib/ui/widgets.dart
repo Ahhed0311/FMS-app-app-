@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/format.dart';
 import '../models/models.dart';
+import 'theme.dart';
 
 /// Colour for an attendance status, by name, so new statuses still get one.
 Color statusColor(String name) {
@@ -28,13 +29,12 @@ class StatusChip extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: dense ? 8 : 10, vertical: dense ? 2 : 4),
       decoration: BoxDecoration(
-        color: color.withAlpha(28),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withAlpha(90)),
+        color: color.withAlpha(30),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         name,
-        style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: dense ? 11 : 12),
+        style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: dense ? 11 : 12),
       ),
     );
   }
@@ -379,12 +379,12 @@ class DateField extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(14),
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
           errorText: errorText,
-          border: const OutlineInputBorder(),
+          border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
           isDense: true,
           suffixIcon: const Icon(Icons.calendar_today_outlined, size: 20),
         ),
@@ -425,7 +425,7 @@ class SelectField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         errorText: errorText,
-        border: const OutlineInputBorder(),
+        border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
         isDense: true,
         contentPadding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
       ),
@@ -498,7 +498,7 @@ class ApprovalNotice extends StatelessWidget {
     const foreground = Color(0xFF6D4C00);
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(16)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -550,10 +550,90 @@ class RequestStatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: color.withAlpha(30),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withAlpha(128)),
+        borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
+      child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12)),
+    );
+  }
+}
+
+
+/// The Formula One logo on a white rounded tile, so its red letters still show
+/// on the red header.
+class BrandLogo extends StatelessWidget {
+  const BrandLogo({super.key, this.width = 150});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: width * 0.09, vertical: width * 0.06),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(width * 0.1),
+        boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 16, offset: Offset(0, 6))],
+      ),
+      child: Image.asset(
+        Brand.logoAsset,
+        width: width,
+        height: width * 58 / 201,
+        fit: BoxFit.contain,
+        semanticLabel: 'Formula One',
+        errorBuilder: (context, error, stack) => SizedBox(
+          width: width,
+          height: width * 58 / 201,
+          child: const Center(
+            child: Text('FORMULA ONE', style: TextStyle(color: Brand.red, fontWeight: FontWeight.w800)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The red band at the top of the home and sign-in screens, rounded at the bottom.
+class RedBand extends StatelessWidget {
+  const RedBand({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(20, 16, 20, 28)});
+
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: Brand.red,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+      ),
+      child: SafeArea(bottom: false, child: Padding(padding: padding, child: child)),
+    );
+  }
+}
+
+/// The module tabs under a red app bar: a white pill on a darker track.
+class BrandTabBar extends StatelessWidget implements PreferredSizeWidget {
+  const BrandTabBar({super.key, required this.tabs});
+
+  final List<Widget> tabs;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(70);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0x26000000),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: TabBar(
+        tabs: tabs,
+        splashBorderRadius: BorderRadius.circular(999),
+      ),
     );
   }
 }

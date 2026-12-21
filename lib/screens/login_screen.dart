@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../core/config.dart';
 import '../core/session.dart';
+import '../ui/theme.dart';
+import '../ui/widgets.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.session});
@@ -96,32 +98,39 @@ class _LoginScreenState extends State<LoginScreen> {
     final scheme = theme.colorScheme;
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            RedBand(
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const BrandLogo(width: 160),
+                  const SizedBox(height: 24),
+                  Text(
+                    AppConfig.appName,
+                    style: theme.textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Sign in with your FMS portal account',
+                    style: theme.textTheme.bodyMedium?.copyWith(color: Brand.onRedMuted),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Form(
                 key: _formKey,
                 child: AutofillGroup(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(Icons.local_shipping_outlined, size: 64, color: scheme.primary),
-                      const SizedBox(height: 12),
-                      Text(
-                        AppConfig.appName,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Sign in with your FMS portal account',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                      const SizedBox(height: 32),
                       TextFormField(
                         controller: _email,
                         keyboardType: TextInputType.emailAddress,
@@ -130,7 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Email',
                           prefixIcon: Icon(Icons.email_outlined),
-                          border: OutlineInputBorder(),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
                         ),
                         validator: (value) {
                           final text = (value ?? '').trim();
@@ -149,7 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         decoration: InputDecoration(
                           labelText: 'Password',
                           prefixIcon: const Icon(Icons.lock_outline),
-                          border: const OutlineInputBorder(),
+                          border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
                           suffixIcon: IconButton(
                             tooltip: _hidePassword ? 'Show password' : 'Hide password',
                             icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
@@ -177,7 +186,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             helperText: 'Same Wi-Fi as the PC: http://<PC address>:8002 (shown in the Wi-Fi window on the PC)',
                             helperMaxLines: 2,
                             prefixIcon: Icon(Icons.dns_outlined),
-                            border: OutlineInputBorder(),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
                           ),
                           validator: _validateServer,
                         ),
@@ -189,7 +198,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: scheme.errorContainer,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                           child: Text(_error!, style: TextStyle(color: scheme.onErrorContainer)),
                         ),
@@ -222,8 +231,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

@@ -8,7 +8,16 @@ $out = Join-Path $PSScriptRoot 'connect_wireless_results.txt'
 function Say($t) { $t | Tee-Object -FilePath $out -Append }
 
 $usb = (& $adb devices | Select-String "`tdevice$" | Where-Object { $_.Line -notmatch ':' } | Select-Object -First 1)
-if (-not $usb) { Say 'No phone on USB. Plug it in, unlock it and allow USB debugging, then run this again.'; exit 1 }
+if (-not $usb) {
+  $list = (& $adb devices -l 2>&1 | Out-String).Trim()
+  if ($list -match 'unauthorized') {
+    Say "The phone is connected but has NOT allowed this PC yet. Unlock the phone and tap Allow on 'Allow USB debugging?' (tick 'Always allow'), then run this again."
+  } else {
+    Say 'No phone on USB. Plug it in, unlock it and allow USB debugging, then run this again.'
+  }
+  Say "`r`nWhat adb sees:`r`n$list"
+  exit 1
+}
 $serial = $usb.Line -replace "`tdevice$", ''
 Say "USB phone: $serial"
 
@@ -21,7 +30,7 @@ $pcIps = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -no
 Say "PC addresses: $pcIps"
 
 $ping = (& $adb -s $serial shell ping -c 2 -W 2 192.168.18.79 2>&1 | Out-String)
-if ($ping -match '[12] received') { Say 'Phone -> PC (192.168.18.79) ping: OK' } else { Say "Phone -> PC (192.168.18.79) ping: NO ANSWER`r`n$ping" }
+if ($ping -match '[12] received') { Say 'Phone -> PC (192.168.18.79) ping: OK' } else { Say 'Phone -> PC (192.168.18.79) ping: no answer (Windows often ignores ping; this alone is not a problem)' }
 $back = Test-Connection -ComputerName $phoneIp -Count 2 -Quiet
 Say "PC -> phone ($phoneIp) ping: $(if ($back) { 'OK' } else { 'NO ANSWER' })"
 
@@ -32,4 +41,5 @@ Say "adb connect ${phoneIp}:5555 -> $conn"
 Start-Sleep -Seconds 2
 Say "`r`nDevices now:"
 Say ((& $adb devices -l 2>&1 | Out-String).Trim())
-if ($conn -match 'connected to') { Say "`r`nWIRELESS OK - you can unplug the cable." } else { Say "`r`nWIRELESS NOT CONNECTED - phone and PC cannot see each other on this Wi-Fi." }
+if ($conn -match 'connected to') { Say "`r`nWIRELESS OK - you can unplug the cable." } elseif ($conn -match 'authenticate|unauthorized') { Say "`r`nWIRELESS NOT CONNECTED - the phone has not allowed this PC yet. Tap Allow on the phone, then run this again." }
+else { Say "`r`nWIRELESS NOT CONNECTED - phone and PC cannot see each other on this Wi-Fi." }

@@ -22,7 +22,7 @@ class DriverAttendanceModule extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Driver Attendance'),
-          bottom: const TabBar(
+          bottom: const BrandTabBar(
             tabs: [
               Tab(text: 'Driver Attendance'),
               Tab(text: 'Monthly Attendance'),
@@ -278,7 +278,7 @@ class _DriverAttendanceListTabState extends State<DriverAttendanceListTab> with 
                         _load();
                       },
                     ),
-              border: const OutlineInputBorder(),
+              border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
               isDense: true,
             ),
           ),

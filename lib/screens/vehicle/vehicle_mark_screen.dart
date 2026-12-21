@@ -388,7 +388,7 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
               maxLength: 1000,
               decoration: const InputDecoration(
                 labelText: 'Reason (optional)',
-                border: OutlineInputBorder(),
+                border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
                 isDense: true,
                 counterText: '',
               ),
@@ -415,7 +415,7 @@ class _VehicleMarkScreenState extends State<VehicleMarkScreen> {
                       icon: const Icon(Icons.clear),
                       onPressed: () => _filtersChanged(_search.clear),
                     ),
-              border: const OutlineInputBorder(),
+              border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
               isDense: true,
             ),
           ),

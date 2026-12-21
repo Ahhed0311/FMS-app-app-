@@ -150,7 +150,7 @@ class _MonthlyTabState extends State<MonthlyTab> with AutomaticKeepAliveClientMi
                                 icon: const Icon(Icons.clear),
                                 onPressed: () => setState(_search.clear),
                               ),
-                        border: const OutlineInputBorder(),
+                        border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
                         isDense: true,
                       ),
                     ),
